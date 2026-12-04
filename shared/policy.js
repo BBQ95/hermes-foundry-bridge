@@ -3,6 +3,7 @@ import { LEGACY_PERMISSIONS } from './access.js';
 // This catalog is the complete model-facing instruction surface. No MCP prompts,
 // sampling, model calls, macros, or free-form document update tools are registered.
 export const MODULE_ID = 'hermes-foundry-bridge';
+export const MODULE_VERSION = '0.2.1';
 const str = (maxLength, extra = {}) => ({ type: 'string', minLength: 1, maxLength, ...extra });
 const id = str(16, { pattern: '^[A-Za-z0-9]{16}$' });
 const world = str(64, { pattern: '^[a-z0-9][a-z0-9_-]*$' });

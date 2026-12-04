@@ -1,6 +1,6 @@
 import { createDocumentEngine } from './documents.js';
 import { assertAccess, modulePermissions, familyForCall, FAMILIES } from '../shared/access.js';
-import { MODULE_ID, catalog, validateCall, fail, stableJson, safeJson, WRITE_PERMISSIONS } from '../shared/policy.js';
+import { MODULE_ID, MODULE_VERSION, catalog, validateCall, fail, stableJson, safeJson, WRITE_PERMISSIONS } from '../shared/policy.js';
 
 const MAX_LEDGER = 512;
 const RETENTION_MS = 24 * 60 * 60 * 1000;
@@ -79,7 +79,7 @@ export function createExecutor({ game, JournalEntry, Actor, Item, toText, classe
     if (args.type) return engine.read(name, args);
     if (name === 'foundry_get_world_info') {
       const types = type => { const declared = game.documentTypes?.[type] ?? game.system?.documentTypes?.[type] ?? []; return (Array.isArray(declared) ? declared : Object.keys(declared)).slice(0, 100); };
-      return { moduleVersion:'0.2.0', documentApiVersion:1, worldId: game.world.id, foundryVersion: game.version ?? '14', systemId: game.system?.id ?? null, systemVersion: game.system?.version ?? null, activeSceneId: modulePermissions(game).scenes !== 'none' ? game.scenes?.active?.id ?? null : null, viewedSceneId: modulePermissions(game).scenes !== 'none' ? game.scenes?.viewed?.id ?? null : null, documentTypes: { Actor: types('Actor'), Item: types('Item') }, permissions: modulePermissions(game), pendingOperations: ledger().filter(e => e.state !== 'done' && FAMILIES.includes(e.family) && modulePermissions(game)[e.family] !== 'none').map(e => ({ id: e.id, family: e.family, method: e.method, at: e.at })) };
+      return { moduleVersion:MODULE_VERSION, documentApiVersion:1, worldId: game.world.id, foundryVersion: game.version ?? '14', systemId: game.system?.id ?? null, systemVersion: game.system?.version ?? null, activeSceneId: modulePermissions(game).scenes !== 'none' ? game.scenes?.active?.id ?? null : null, viewedSceneId: modulePermissions(game).scenes !== 'none' ? game.scenes?.viewed?.id ?? null : null, documentTypes: { Actor: types('Actor'), Item: types('Item') }, permissions: modulePermissions(game), pendingOperations: ledger().filter(e => e.state !== 'done' && FAMILIES.includes(e.family) && modulePermissions(game)[e.family] !== 'none').map(e => ({ id: e.id, family: e.family, method: e.method, at: e.at })) };
     }
     if (name === 'foundry_get_operation') {
       const entry = ledger().find(e => e.id === args.operationId);

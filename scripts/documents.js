@@ -1,6 +1,6 @@
 import { DOCUMENTS, ROOT_FAMILIES, documentPath } from '../shared/documents.js';
 import { FAMILIES, modulePermissions } from '../shared/access.js';
-import { fail, safeJson, stableJson } from '../shared/policy.js';
+import { fail, safeJson, stableJson, MODULE_VERSION } from '../shared/policy.js';
 
 const size = value => new TextEncoder().encode(JSON.stringify(value)).length;
 const values = collection => Array.from(collection?.values?.() ?? []);
@@ -107,7 +107,7 @@ export function createDocumentEngine({ game, classes = {}, toText = String }) {
       });
       const constants = globalThis.CONST ?? {};
       const enums = Object.fromEntries(['WALL_DOOR_TYPES','WALL_DOOR_STATES','WALL_MOVEMENT_TYPES','EDGE_SENSE_TYPES','EDGE_DIRECTIONS'].filter(k=>constants[k]).map(k=>[k,JSON.parse(JSON.stringify(constants[k]))]));
-      return { moduleVersion:'0.2.0', documentApiVersion:1, sceneActions:['activate','view'], permissions, modes:['none','read','write'],maxBatchSize:10,maxPageSize:100,writes:'create-and-update', types, families:FAMILIES, enums };
+      return { moduleVersion:MODULE_VERSION, documentApiVersion:1, sceneActions:['activate','view'], permissions, modes:['none','read','write'],maxBatchSize:10,maxPageSize:100,writes:'create-and-update', types, families:FAMILIES, enums };
     },
     async read(method, args) {
       const {collection} = resolve(args);

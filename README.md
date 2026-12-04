@@ -14,6 +14,12 @@ Activer **Hermès — Foundry Bridge** dans un monde de recette. Depuis le navig
 
 Le navigateur et le monde doivent rester ouverts. La connexion est authentifiée des deux côtés et exige une URL WSS. Les réglages de connexion sont locaux au navigateur ; la clé y est masquée mais son stockage local n'est pas chiffré. Utiliser uniquement un navigateur MJ de confiance.
 
+## Plusieurs mondes — version 0.2.1
+
+Chaque monde est appairé avec sa propre clé. Le navigateur mémorise désormais les clés séparément par identifiant de monde : passer d'un monde à un autre ne remplace plus leur clé respective. Le champ visible « Clé privée de ce monde » reste local au navigateur et masqué. L'ancienne clé locale est migrée uniquement après authentification réciproque réussie ; elle n'est pas associée à un autre monde lors d'un refus. Une clé effacée explicitement n'est pas restaurée depuis l'ancien réglage.
+
+Après mise à jour, les mondes déjà appairés continuent de fonctionner et mémorisent leur clé automatiquement. Pour un nouveau monde, activer le module dans ce monde, saisir une fois sa clé distincte et activer la connexion. L'URL WSS reste commune. Le monde doit être ouvert dans le navigateur MJ.
+
 ## Capacités et autorisations
 
 Quatre réglages seulement : **Scènes**, **Acteurs**, **Objets du monde**, **Journaux**. Chacun propose **Désactivé / Lecture / Lecture et écriture**. Le serveur applique les mêmes familles ; le droit effectif est le plus restrictif entre serveur et navigateur.
