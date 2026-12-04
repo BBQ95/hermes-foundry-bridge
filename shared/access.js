@@ -3,10 +3,11 @@ export const FAMILIES = ['scenes', 'actors', 'items', 'journals'];
 export const ACCESS_MODES = ['none', 'read', 'write'];
 export const LEGACY_PERMISSIONS = ['allowJournalCreate', 'allowJournalUpdate', 'allowTokenCreate', 'allowTokenUpdate', 'allowDocumentCreate', 'allowDocumentUpdate'];
 export const accessKey = family => 'access' + family[0].toUpperCase() + family.slice(1);
-const writes = new Set(['foundry_create_journal', 'foundry_update_page', 'foundry_create_tokens', 'foundry_update_token', 'foundry_create_document', 'foundry_update_document', 'foundry_create_documents', 'foundry_update_documents', 'foundry_scene_action']);
+const writes = new Set(['foundry_upload_image', 'foundry_create_journal', 'foundry_update_page', 'foundry_create_tokens', 'foundry_update_token', 'foundry_create_document', 'foundry_update_document', 'foundry_create_documents', 'foundry_update_documents', 'foundry_scene_action']);
 export const isWrite = method => writes.has(method);
-export const isMutation = (method, args) => isWrite(method) && args?.dryRun !== true;
+export const isMutation = (method, args) => isWrite(method) && args?.dryRun !== true && (method !== 'foundry_upload_image' || args?.action === 'finish');
 export function familyForCall(method, args = {}) {
+  if (method === 'foundry_upload_image') return 'scenes';
   if (['foundry_get_world_info','foundry_get_operation','foundry_get_capabilities'].includes(method)) return null;
   if (args.type) return ROOT_FAMILIES[documentPath(args)[0]?.type ?? args.type];
   if (args.kind) return args.kind;

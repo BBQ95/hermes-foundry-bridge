@@ -107,7 +107,7 @@ export function createDocumentEngine({ game, classes = {}, toText = String }) {
       });
       const constants = globalThis.CONST ?? {};
       const enums = Object.fromEntries(['WALL_DOOR_TYPES','WALL_DOOR_STATES','WALL_MOVEMENT_TYPES','EDGE_SENSE_TYPES','EDGE_DIRECTIONS'].filter(k=>constants[k]).map(k=>[k,JSON.parse(JSON.stringify(constants[k]))]));
-      return { moduleVersion:MODULE_VERSION, documentApiVersion:1, sceneActions:['activate','view'], permissions, modes:['none','read','write'],maxBatchSize:10,maxPageSize:100,writes:'create-and-update', types, families:FAMILIES, enums };
+      return { moduleVersion:MODULE_VERSION, documentApiVersion:1, imageUpload:{format:'image/png',maxBytes:8388608,maxChunkBytes:24576}, sceneActions:['activate','view'], permissions, modes:['none','read','write'],maxBatchSize:10,maxPageSize:100,writes:'create-and-update', types, families:FAMILIES, enums };
     },
     async read(method, args) {
       const {collection} = resolve(args);

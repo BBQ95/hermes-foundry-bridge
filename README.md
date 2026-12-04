@@ -1,5 +1,13 @@
 # Hermès — Foundry Bridge
 
+## Version 0.3.0 — cartes PNG
+
+Ajoute `foundry_upload_image`, couvert uniquement par le droit global Scènes → écriture. L'image transite par le navigateur MJ en morceaux bornés ; sa taille, son empreinte et son décodage PNG sont vérifiés avant dépôt avec le FilePicker natif de Foundry. Maximum : 8 Mio, 16 mégapixels, 8192 pixels par côté. Le nom est généré et le répertoire est limité à `worlds/<monde>/hermes-maps` ; aucune URL ou destination arbitraire n'est acceptée. Seule la finalisation écrit un fichier et passe dans le registre durable. Les morceaux en mémoire expirent après dix minutes.
+
+Cette version permet au serveur privé 0.4.0 de transférer une carte créée notamment avec ComfyUI. Le module navigateur n'appelle aucun générateur d'images ni service de vision. La création d'une scène, de son niveau et de ses murs utilise les outils génériques déjà présents. Aucun droit par type d'élément n'est ajouté.
+
+Après mise à jour, recharger complètement le monde MJ. Le rechargement du catalogue Conan dépend de l'interface utilisée ; la commande `/reload-mcp` n'est pas disponible dans toutes les interfaces Desktop. Ne pas tuer le relais partagé pour actualiser les outils.
+
 Module navigateur pour connecter un monde Foundry VTT 14 au serveur MCP Hermès/Conan. Le serveur MCP est installé séparément. Ce dépôt distribue uniquement le module ; aucune clé ni configuration personnelle n'y est incluse.
 
 ## Installation depuis Foundry

@@ -1,4 +1,5 @@
 import { createDocumentEngine } from './documents.js';
+import { createImageUploads } from './images.js';
 import { assertAccess, modulePermissions, familyForCall, FAMILIES } from '../shared/access.js';
 import { MODULE_ID, MODULE_VERSION, catalog, validateCall, fail, stableJson, safeJson, WRITE_PERMISSIONS } from '../shared/policy.js';
 
@@ -12,8 +13,9 @@ const values = collection => Array.from(collection?.values?.() ?? []);
 const summary = doc => ({ id: doc.id, name: doc.name, type: doc.type ?? null, folderId: doc.folder?.id ?? null, modifiedTime: modified(doc) });
 const get = (collection, id) => collection?.get(id) ?? fail('NOT_FOUND');
 
-export function createExecutor({ game, JournalEntry, Actor, Item, toText, classes, now = Date.now }) {
+export function createExecutor({ game, JournalEntry, Actor, Item, toText, classes, now = Date.now, uploadImage }) {
   const engine = createDocumentEngine({ game, classes, toText });
+  const imageUploads = createImageUploads({worldId:game.world.id,now,upload:uploadImage});
   const collection = kind => ({ journals: game.journal, actors: game.actors, items: game.items, scenes: game.scenes })[kind];
   const sceneSummary = scene => ({ ...summary(scene), active: scene.active === true, viewed: game.scenes?.viewed?.id === scene.id });
   const ledger = () => game.settings.get(MODULE_ID, 'operationLedger')?.entries ?? [];
@@ -146,6 +148,8 @@ export function createExecutor({ game, JournalEntry, Actor, Item, toText, classe
       const tool = catalog.find(t => t.name === method);
       assertAccess(modulePermissions(game), method, args);
       if (!tool.permission) return await read(method, args);
+      const image = method === 'foundry_upload_image';
+      if (image && args.action !== 'finish') return imageUploads.stage(args);
       const generic = ['foundry_create_documents', 'foundry_update_documents'].includes(method);
       if (generic && args.dryRun) return await engine.prepare(method,args);
       const digest = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(stableJson({ method, args }))))).map(b => b.toString(16).padStart(2, '0')).join('');
@@ -158,7 +162,7 @@ export function createExecutor({ game, JournalEntry, Actor, Item, toText, classe
         return previous.result;
       }
       if (entries.some(e => e.state !== 'done')) fail('UNCERTAIN_OPERATION');
-      const mutate = generic ? await engine.prepare(method, args) : prepareWrite(method, args);
+      const mutate = image ? await imageUploads.prepare(args) : generic ? await engine.prepare(method, args) : prepareWrite(method, args);
       const retained = entries.filter(e => e.state !== 'done' || e.at > now() - RETENTION_MS);
       if (retained.length >= MAX_LEDGER) fail('LEDGER_FULL');
       const entry = { id: args.operationId, method, family: familyForCall(method,args), digest, state: 'pending', at: now() };
