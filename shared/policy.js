@@ -3,7 +3,7 @@ import { LEGACY_PERMISSIONS } from './access.js';
 // This catalog is the complete model-facing instruction surface. No MCP prompts,
 // sampling, model calls, macros, or free-form document update tools are registered.
 export const MODULE_ID = 'hermes-foundry-bridge';
-export const MODULE_VERSION = '0.2.1';
+export const MODULE_VERSION = '0.3.0';
 const str = (maxLength, extra = {}) => ({ type: 'string', minLength: 1, maxLength, ...extra });
 const id = str(16, { pattern: '^[A-Za-z0-9]{16}$' });
 const world = str(64, { pattern: '^[a-z0-9][a-z0-9_-]*$' });
@@ -22,6 +22,7 @@ const target = { type: { enum: DOCUMENT_TYPES }, parent: parentRef, parents: { t
 const fields = { type: 'array', minItems: 1, maxItems: 50, items: str(80) };
 const data = { type: 'object', additionalProperties: true, maxProperties: 200 };
 export const catalog = [
+  make('foundry_upload_image', 'Upload a PNG through the authenticated GM browser using the global scene write permission. Start with uploadId, sha256 and byteLength; send ordered base64 chunks up to 24576 bytes, then finish with sha256. Images are limited to 8 MiB / 16 megapixels and stored only in this world hermes-maps directory with a generated name. Staging expires after ten minutes; only finish writes a file and uses the operation ledger. No URL or filesystem path input.', {...write,uploadId:op,action:{enum:['start','chunk','finish','status']},sha256:str(64,{pattern:'^[a-f0-9]{64}$'}),byteLength:num(33,8388608,true),index:num(0,511,true),data:str(32768,{pattern:'^[A-Za-z0-9+/]+={0,2}$'})},['worldId','operationId','uploadId','action'],'write'),
   make('foundry_get_capabilities', 'Discover supported document types, readable/writable fields, parent paths, batch limits and the four family permissions. Embedded documents inherit the root family. Use before generic writes; pass type for native field schemas.', { ...base, type: { enum: DOCUMENT_TYPES } }, ['worldId']),
   make('foundry_get_world_info', 'Read the connected world, game system, activeSceneId (world active scene), viewedSceneId (connected GM browser view), declared actor/item types, write permissions and pending operations. Scene IDs are null when absent.', base, ['worldId']),
   make('foundry_list_documents', 'List world or embedded documents using type and parent (or parents for nested paths). Scenes include active/viewed states. Generic results include data and a revision; fields selects top-level properties. Legacy kind remains supported.', { ...base, ...target, kind: { enum: ['journals', 'actors', 'items', 'scenes'] }, fields, query: { ...str(120), minLength: 0 }, ...paging }, ['worldId']),
@@ -95,6 +96,10 @@ export function validateCall(name, args) {
   if (!tool) fail('UNKNOWN_TOOL');
   if (JSON.stringify(args)?.length > 48000) fail('INVALID_ARGUMENTS');
   const parsed = parse(tool.inputSchema, args);
+  if(name==='foundry_upload_image'){
+    const allowed={start:['sha256','byteLength'],chunk:['index','data'],finish:['sha256'],status:[]}[parsed.action];
+    if(allowed.some(k=>parsed[k]===undefined)||Object.keys(parsed).some(k=>!['worldId','operationId','uploadId','action',...allowed].includes(k)))fail('INVALID_ARGUMENTS');
+  }
   if (['foundry_list_documents', 'foundry_get_document'].includes(name) && Boolean(parsed.type) === Boolean(parsed.kind)) fail('INVALID_ARGUMENTS');
   if (parsed.type) {
     if (parsed.parent && parsed.parents || name !== 'foundry_get_capabilities' && !validDocumentTarget(parsed.type, documentPath(parsed))) fail('INVALID_ARGUMENTS');
