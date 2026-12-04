@@ -1,3 +1,5 @@
+import { createDocumentEngine } from './documents.js';
+import { assertAccess, modulePermissions, familyForCall, FAMILIES } from '../shared/access.js';
 import { MODULE_ID, catalog, validateCall, fail, stableJson, safeJson, WRITE_PERMISSIONS } from '../shared/policy.js';
 
 const MAX_LEDGER = 512;
@@ -10,7 +12,8 @@ const values = collection => Array.from(collection?.values?.() ?? []);
 const summary = doc => ({ id: doc.id, name: doc.name, type: doc.type ?? null, folderId: doc.folder?.id ?? null, modifiedTime: modified(doc) });
 const get = (collection, id) => collection?.get(id) ?? fail('NOT_FOUND');
 
-export function createExecutor({ game, JournalEntry, Actor, Item, toText, now = Date.now }) {
+export function createExecutor({ game, JournalEntry, Actor, Item, toText, classes, now = Date.now }) {
+  const engine = createDocumentEngine({ game, classes, toText });
   const collection = kind => ({ journals: game.journal, actors: game.actors, items: game.items, scenes: game.scenes })[kind];
   const sceneSummary = scene => ({ ...summary(scene), active: scene.active === true, viewed: game.scenes?.viewed?.id === scene.id });
   const ledger = () => game.settings.get(MODULE_ID, 'operationLedger')?.entries ?? [];
@@ -20,6 +23,11 @@ export function createExecutor({ game, JournalEntry, Actor, Item, toText, now = 
   const checkPosition = (scene, x, y) => { if ((x !== undefined && x >= scene.width) || (y !== undefined && y >= scene.height)) fail('OUTSIDE_SCENE'); };
 
   function prepareWrite(name, args) {
+    if (name === 'foundry_scene_action') {
+      const scene = get(game.scenes,args.sceneId);
+      if (typeof scene[args.action] !== 'function') fail('WORLD_NOT_READY');
+      return async () => { await scene[args.action](); return {sceneId:scene.id,action:args.action}; };
+    }
     if (name === 'foundry_create_journal') {
       checkFolder(args.folderId, 'JournalEntry');
       return () => JournalEntry.create({ name: args.name, ...(args.folderId ? { folder: args.folderId } : {}), ownership: { default: 0 }, pages: [{ name: args.pageName, type: 'text', text: { content: html(args.text), format: 1 } }] }).then(doc => ({ id: doc.id, pageIds: values(doc.pages).map(p => p.id) }));
@@ -66,14 +74,17 @@ export function createExecutor({ game, JournalEntry, Actor, Item, toText, now = 
     fail('UNKNOWN_TOOL');
   }
 
-  function read(name, args) {
+  async function read(name, args) {
+    if (name === 'foundry_get_capabilities') return engine.capabilities(args);
+    if (args.type) return engine.read(name, args);
     if (name === 'foundry_get_world_info') {
       const types = type => { const declared = game.documentTypes?.[type] ?? game.system?.documentTypes?.[type] ?? []; return (Array.isArray(declared) ? declared : Object.keys(declared)).slice(0, 100); };
-      return { worldId: game.world.id, foundryVersion: game.version ?? '14', systemId: game.system?.id ?? null, systemVersion: game.system?.version ?? null, activeSceneId: game.scenes?.active?.id ?? null, viewedSceneId: game.scenes?.viewed?.id ?? null, documentTypes: { Actor: types('Actor'), Item: types('Item') }, permissions: Object.fromEntries(WRITE_PERMISSIONS.map(p => [p, game.settings.get(MODULE_ID, p) === true])), pendingOperations: ledger().filter(e => e.state !== 'done').map(e => ({ id: e.id, method: e.method, at: e.at })) };
+      return { moduleVersion:'0.2.0', documentApiVersion:1, worldId: game.world.id, foundryVersion: game.version ?? '14', systemId: game.system?.id ?? null, systemVersion: game.system?.version ?? null, activeSceneId: modulePermissions(game).scenes !== 'none' ? game.scenes?.active?.id ?? null : null, viewedSceneId: modulePermissions(game).scenes !== 'none' ? game.scenes?.viewed?.id ?? null : null, documentTypes: { Actor: types('Actor'), Item: types('Item') }, permissions: modulePermissions(game), pendingOperations: ledger().filter(e => e.state !== 'done' && FAMILIES.includes(e.family) && modulePermissions(game)[e.family] !== 'none').map(e => ({ id: e.id, family: e.family, method: e.method, at: e.at })) };
     }
     if (name === 'foundry_get_operation') {
       const entry = ledger().find(e => e.id === args.operationId);
-      return entry ? { state: entry.state, method: entry.method, at: entry.at, ...(entry.state === 'done' ? { result: entry.result } : {}) } : { state: 'unknown' };
+      if (entry && (entry.family ? !FAMILIES.includes(entry.family) || modulePermissions(game)[entry.family] === 'none' : FAMILIES.some(f => modulePermissions(game)[f] === 'none'))) fail('READ_DISABLED');
+      return entry ? { state: entry.state, family: entry.family ?? null, method: entry.method, at: entry.at, ...(entry.state === 'done' ? { result: entry.result } : {}) } : { state: 'unknown' };
     }
     if (name === 'foundry_list_documents') {
       const docs = values(collection(args.kind)).filter(d => !args.query || d.name.toLocaleLowerCase().includes(args.query.toLocaleLowerCase())).sort((a, b) => a.id.localeCompare(b.id));
@@ -133,8 +144,10 @@ export function createExecutor({ game, JournalEntry, Actor, Item, toText, now = 
       if (args.worldId !== game.world.id) fail('WORLD_MISMATCH');
       if (!Number.isSafeInteger(expiresAt) || expiresAt <= now() || expiresAt > now() + 60000) fail('EXPIRED');
       const tool = catalog.find(t => t.name === method);
-      if (!tool.permission) return read(method, args);
-      if (!game.settings.get(MODULE_ID, tool.permission)) fail('WRITE_DISABLED');
+      assertAccess(modulePermissions(game), method, args);
+      if (!tool.permission) return await read(method, args);
+      const generic = ['foundry_create_documents', 'foundry_update_documents'].includes(method);
+      if (generic && args.dryRun) return await engine.prepare(method,args);
       const digest = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(stableJson({ method, args }))))).map(b => b.toString(16).padStart(2, '0')).join('');
       const entries = ledger();
       if (!Array.isArray(entries) || entries.length > MAX_LEDGER) fail('INVALID_LEDGER');
@@ -145,13 +158,14 @@ export function createExecutor({ game, JournalEntry, Actor, Item, toText, now = 
         return previous.result;
       }
       if (entries.some(e => e.state !== 'done')) fail('UNCERTAIN_OPERATION');
-      const mutate = prepareWrite(method, args);
+      const mutate = generic ? await engine.prepare(method, args) : prepareWrite(method, args);
       const retained = entries.filter(e => e.state !== 'done' || e.at > now() - RETENTION_MS);
       if (retained.length >= MAX_LEDGER) fail('LEDGER_FULL');
-      const entry = { id: args.operationId, method, digest, state: 'pending', at: now() };
+      const entry = { id: args.operationId, method, family: familyForCall(method,args), digest, state: 'pending', at: now() };
       await save([...retained, entry]);
       try {
-        if (args.worldId !== game.world?.id || !game.user?.isGM || !game.settings.get(MODULE_ID, 'enabled') || !game.settings.get(MODULE_ID, tool.permission)) fail('WRITE_DISABLED');
+        if (args.worldId !== game.world?.id || !game.user?.isGM || !game.settings.get(MODULE_ID, 'enabled')) fail('WRITE_DISABLED');
+        assertAccess(modulePermissions(game), method, args);
         if (expiresAt <= now()) fail('EXPIRED');
         const result = await mutate();
         await save([...retained, { ...entry, state: 'done', result }]);

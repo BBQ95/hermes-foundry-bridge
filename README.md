@@ -14,16 +14,34 @@ Activer **Hermès — Foundry Bridge** dans un monde de recette. Depuis le navig
 
 Le navigateur et le monde doivent rester ouverts. La connexion est authentifiée des deux côtés et exige une URL WSS. Les réglages de connexion sont locaux au navigateur ; la clé y est masquée mais son stockage local n'est pas chiffré. Utiliser uniquement un navigateur MJ de confiance.
 
-## Capacités
+## Capacités et autorisations
 
-- Lecture des journaux, pages, acteurs, objets, scènes et tokens.
-- Création/modification de journaux en texte brut.
-- Création/modification d'acteurs et objets selon les types du système actif.
-- Placement de tokens depuis des acteurs existants et modifications limitées de leurs propriétés.
+Quatre réglages seulement : **Scènes**, **Acteurs**, **Objets du monde**, **Journaux**. Chacun propose **Désactivé / Lecture / Lecture et écriture**. Le serveur applique les mêmes familles ; le droit effectif est le plus restrictif entre serveur et navigateur.
 
-Toutes les écritures sont désactivées par défaut dans le module. Chaque famille doit aussi être autorisée côté serveur. Les commandes ciblent explicitement le monde et la scène/document ; il n'existe pas d'exécution libre de JavaScript, macros ou suppressions.
+- Scènes : murs, tokens, lumières, sons, tuiles, dessins, notes, régions, gabarits et niveaux.
+- Acteurs : fiches, inventaires et effets intégrés.
+- Objets : objets indépendants du monde et leurs effets.
+- Journaux : journaux et pages.
 
-Les créations de journaux, acteurs et objets sont privées par défaut. Les tokens sont cachés par défaut et conservent le prototype de leur acteur. Les textes des journaux sont restitués comme données non fiables.
+Les éléments intégrés héritent toujours du droit de leur parent racine : un objet d'inventaire relève des acteurs. Les références à d'autres documents ne transfèrent pas leurs droits. Lecture et écriture autorise lecture, création et modification ; les suppressions ne font pas partie de cette interface.
+
+La version 0.2.0 migre automatiquement les anciennes cases : une famille passe en écriture si une ancienne autorisation d'écriture correspondante était cochée, sinon en lecture. Les anciennes cases sont masquées. Une installation neuve démarre en lecture pour les quatre familles, avec la connexion désactivée. La clé et l'URL sont conservées.
+
+## Interface générique 0.2.0
+
+`foundry_get_capabilities` décrit les types, les champs autorisés, leurs parents et les limites. Passer `type` pour obtenir les schémas de champs issus du modèle Foundry installé. Les constantes natives utiles aux murs sont aussi fournies. Un champ inconnu est refusé ; les schémas servent à valider les données, sans ajouter de réglages de droits.
+
+`foundry_list_documents` et `foundry_get_document` acceptent `type` (par exemple `Wall`) et `parent: {type: "Scene", id: "..."}`. Pour un élément plus profond, utiliser `parents`, un chemin de références depuis le document racine. Les réponses génériques incluent les données et une empreinte `revision`. Les listes sont paginées et `fields` sélectionne des propriétés. Les anciens appels restent utilisables.
+
+`foundry_create_documents` et `foundry_update_documents` traitent jusqu'à dix documents d'un même type et parent. Utiliser `dryRun: true` pour valider et obtenir un aperçu sans écriture ni réservation d'opération. Chaque modification fournit la révision obtenue à la lecture. Le contrôle préalable ne constitue pas une transaction contre les modifications simultanées d'un autre MJ. Un lot n'a pas de garantie d'atomicité ; une interruption reste incertaine.
+
+`foundry_scene_action` permet explicitement `activate` (scène active du monde, affecte les joueurs) ou `view` (vue du navigateur MJ), avec le droit d'écriture Scènes. Une simple lecture ne change aucune scène.
+
+Les écritures génériques utilisent les modèles natifs de Foundry pour valider les données. Les pages sont écrites en texte brut échappé. Les nouveaux documents racines sont privés par défaut, les tokens créés depuis un acteur conservent son prototype et sont cachés par défaut. Les scripts, macros, droits d'accès et flags d'automatisation ne sont pas modifiables par l'interface générique. Les textes du monde restent des données non fiables.
+
+## Mise à jour
+
+Mettre le module à jour dans la gestion des modules Foundry, puis recharger complètement la page du monde. Vérifier les quatre réglages de famille, puis envoyer `/reload-mcp` à Conan. L'interface générique demande le module 0.2.0 et le serveur MCP 0.3.0.
 
 ## Opérations incertaines
 

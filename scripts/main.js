@@ -1,12 +1,16 @@
-import { MODULE_ID, WRITE_PERMISSIONS } from '../shared/policy.js';
+import { MODULE_ID } from '../shared/policy.js';
+import { FAMILIES, LEGACY_PERMISSIONS, accessKey } from '../shared/access.js';
 import { createBrowserClient } from './client.js';
 import { createExecutor } from './executor.js';
 
-const LABELS = {
-  allowJournalCreate: 'Créer des journaux', allowJournalUpdate: 'Modifier des pages de journal',
-  allowTokenCreate: 'Créer des tokens', allowTokenUpdate: 'Modifier des tokens',
-  allowDocumentCreate: 'Créer des acteurs et objets', allowDocumentUpdate: 'Modifier des acteurs et objets',
-};
+const LABELS = { scenes: 'Scènes et tous leurs éléments', actors: 'Acteurs et inventaires', items: 'Objets du monde', journals: 'Journaux et pages' };
+export async function migratePermissions(game) {
+  if (!game.user?.isGM || game.settings.get(MODULE_ID,'permissionVersion') >= 1) return;
+  const old = key => game.settings.get(MODULE_ID,key) === true;
+  const modes = { scenes: old('allowTokenCreate') || old('allowTokenUpdate'), actors: old('allowDocumentCreate') || old('allowDocumentUpdate'), items: old('allowDocumentCreate') || old('allowDocumentUpdate'), journals: old('allowJournalCreate') || old('allowJournalUpdate') };
+  for (const family of FAMILIES) await game.settings.set(MODULE_ID,accessKey(family),modes[family] ? 'write' : 'read');
+  await game.settings.set(MODULE_ID,'permissionVersion',1);
+}
 
 export function installModule({ Hooks, getGame, JournalEntry, Actor, Item, document, window, ui }) {
   let client, timer;
@@ -41,14 +45,17 @@ export function installModule({ Hooks, getGame, JournalEntry, Actor, Item, docum
     game.settings.register(MODULE_ID, 'bridgeUrl', { name: 'URL du pont privé (WSS)', hint: 'Exemple : wss://votre-serveur.votre-tailnet.ts.net:8444/bridge', scope: 'client', config: true, type: String, default: '', onChange: reconnect });
     game.settings.register(MODULE_ID, 'secret', { name: 'Clé privée de connexion', hint: 'Clé hexadécimale de 64 caractères. Stockée dans ce navigateur uniquement : utilisez votre navigateur MJ de confiance.', scope: 'client', config: true, type: String, default: '', onChange: reconnect });
     game.settings.register(MODULE_ID, 'operationLedger', { name: 'Historique technique des opérations', hint: '', scope: 'world', config: false, type: Object, default: { entries: [] } });
-    for (const permission of WRITE_PERMISSIONS) game.settings.register(MODULE_ID, permission, { name: LABELS[permission], hint: 'Nécessite aussi une autorisation dans la configuration du serveur MCP.', scope: 'world', config: true, type: Boolean, default: false });
+    for (const family of FAMILIES) game.settings.register(MODULE_ID,accessKey(family), { name: LABELS[family], hint: 'Les éléments intégrés héritent de ce droit. Le serveur applique aussi son autorisation globale pour cette famille.', scope:'world',config:true,type:String,choices:{none:'Désactivé',read:'Lecture',write:'Lecture et écriture'},default:'read' });
+    // Hidden legacy values are read once to migrate existing installations.
+    for (const key of LEGACY_PERMISSIONS) game.settings.register(MODULE_ID,key,{scope:'world',config:false,type:Boolean,default:false});
+    game.settings.register(MODULE_ID,'permissionVersion',{scope:'world',config:false,type:Number,default:0});
   });
   Hooks.on('renderSettingsConfig', (_app, html) => {
     const root = html?.querySelector ? html : html?.[0];
     const field = root?.querySelector(`input[name="${MODULE_ID}.secret"]`);
     if (field) { field.type = 'password'; field.autocomplete = 'off'; }
   });
-  Hooks.once('ready', connect);
+  Hooks.once('ready', async () => { try { await migratePermissions(getGame()); connect(); } catch { ui.notifications.warn('Hermès : migration des autorisations interrompue. Rechargez le monde.'); } });
   window.addEventListener('beforeunload', () => { clearTimeout(timer); client?.stop(); });
 }
 
