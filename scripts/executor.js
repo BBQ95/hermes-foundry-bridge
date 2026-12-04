@@ -12,6 +12,7 @@ const get = (collection, id) => collection?.get(id) ?? fail('NOT_FOUND');
 
 export function createExecutor({ game, JournalEntry, Actor, Item, toText, now = Date.now }) {
   const collection = kind => ({ journals: game.journal, actors: game.actors, items: game.items, scenes: game.scenes })[kind];
+  const sceneSummary = scene => ({ ...summary(scene), active: scene.active === true, viewed: game.scenes?.viewed?.id === scene.id });
   const ledger = () => game.settings.get(MODULE_ID, 'operationLedger')?.entries ?? [];
   const save = entries => game.settings.set(MODULE_ID, 'operationLedger', { entries });
   const checkModified = (doc, expected) => { if (modified(doc) !== expected) fail('STALE_DOCUMENT'); };
@@ -68,7 +69,7 @@ export function createExecutor({ game, JournalEntry, Actor, Item, toText, now = 
   function read(name, args) {
     if (name === 'foundry_get_world_info') {
       const types = type => { const declared = game.documentTypes?.[type] ?? game.system?.documentTypes?.[type] ?? []; return (Array.isArray(declared) ? declared : Object.keys(declared)).slice(0, 100); };
-      return { worldId: game.world.id, foundryVersion: game.version ?? '14', systemId: game.system?.id ?? null, systemVersion: game.system?.version ?? null, documentTypes: { Actor: types('Actor'), Item: types('Item') }, permissions: Object.fromEntries(WRITE_PERMISSIONS.map(p => [p, game.settings.get(MODULE_ID, p) === true])), pendingOperations: ledger().filter(e => e.state !== 'done').map(e => ({ id: e.id, method: e.method, at: e.at })) };
+      return { worldId: game.world.id, foundryVersion: game.version ?? '14', systemId: game.system?.id ?? null, systemVersion: game.system?.version ?? null, activeSceneId: game.scenes?.active?.id ?? null, viewedSceneId: game.scenes?.viewed?.id ?? null, documentTypes: { Actor: types('Actor'), Item: types('Item') }, permissions: Object.fromEntries(WRITE_PERMISSIONS.map(p => [p, game.settings.get(MODULE_ID, p) === true])), pendingOperations: ledger().filter(e => e.state !== 'done').map(e => ({ id: e.id, method: e.method, at: e.at })) };
     }
     if (name === 'foundry_get_operation') {
       const entry = ledger().find(e => e.id === args.operationId);
@@ -76,7 +77,7 @@ export function createExecutor({ game, JournalEntry, Actor, Item, toText, now = 
     }
     if (name === 'foundry_list_documents') {
       const docs = values(collection(args.kind)).filter(d => !args.query || d.name.toLocaleLowerCase().includes(args.query.toLocaleLowerCase())).sort((a, b) => a.id.localeCompare(b.id));
-      return { documents: docs.slice(args.offset, args.offset + args.limit).map(summary), total: docs.length, nextOffset: args.offset + args.limit < docs.length ? args.offset + args.limit : null };
+      return { documents: docs.slice(args.offset, args.offset + args.limit).map(args.kind === 'scenes' ? sceneSummary : summary), total: docs.length, nextOffset: args.offset + args.limit < docs.length ? args.offset + args.limit : null };
     }
     if (name === 'foundry_get_document') {
       const doc = get(collection(args.kind), args.documentId);
@@ -111,7 +112,7 @@ export function createExecutor({ game, JournalEntry, Actor, Item, toText, now = 
     }
     if (name === 'foundry_get_scene') {
       const scene = get(game.scenes, args.sceneId);
-      return { ...summary(scene), width: scene.width, height: scene.height, grid: { size: scene.grid?.size, type: scene.grid?.type }, tokenCount: scene.tokens?.size ?? scene.tokens?.length ?? 0 };
+      return { ...sceneSummary(scene), width: scene.width, height: scene.height, grid: { size: scene.grid?.size, type: scene.grid?.type }, tokenCount: scene.tokens?.size ?? scene.tokens?.length ?? 0 };
     }
     if (name === 'foundry_list_tokens') {
       const scene = get(game.scenes, args.sceneId), tokens = values(scene.tokens).sort((a, b) => a.id.localeCompare(b.id));

@@ -31,6 +31,12 @@ Les écritures utilisent un identifiant unique et un registre technique de monde
 
 Le registre contient uniquement des empreintes, états et identifiants techniques, sans noms ni textes de documents. La déduplication est bornée à 512 opérations et conserve les opérations terminées au moins 24 h. Les dates de modification servent de contrôle préalable ; elles ne rendent pas les modifications simultanées transactionnelles.
 
+## Version 0.1.2
+
+Les lectures de scènes renvoient désormais `active` (scène active du monde) et `viewed` (scène regardée dans le navigateur MJ connecté). Les informations du monde ajoutent `activeSceneId` et `viewedSceneId`, avec `null` si aucune scène ne correspond. Ces états sont lus directement depuis Foundry à chaque appel ; les dates de modification ne permettent pas de déterminer la scène active. La lecture ne change ni l'activation d'une scène ni la vue du MJ.
+
+Après mise à jour du module depuis la gestion des modules Foundry, recharger complètement la page du monde. Recharger aussi les outils MCP dans Conan avec `/reload-mcp` pour actualiser leurs descriptions. L'URL WSS et la clé sont conservées.
+
 ## Version 0.1.1
 
 Corrige le démarrage du module sous Foundry 14 : l'objet de jeu réel est résolu lors des événements `init` et `ready`, après remplacement de l'objet provisoire. Les paramètres du module peuvent ainsi être enregistrés et affichés dans **Paramètres du jeu → Configurer les paramètres**, en recherchant « Hermès ».
