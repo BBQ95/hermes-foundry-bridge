@@ -8,10 +8,11 @@ const LABELS = {
   allowDocumentCreate: 'Créer des acteurs et objets', allowDocumentUpdate: 'Modifier des acteurs et objets',
 };
 
-export function installModule({ Hooks, game, JournalEntry, Actor, Item, document, window, ui }) {
+export function installModule({ Hooks, getGame, JournalEntry, Actor, Item, document, window, ui }) {
   let client, timer;
   function connect() {
     client?.stop(); client = null;
+    const game = getGame();
     if (!game.ready || !game.user?.isGM || !game.settings.get(MODULE_ID, 'enabled')) return;
     if (Number(game.release?.generation) !== 14) { ui.notifications.warn('Hermès : version Foundry non prise en charge.'); return; }
     try {
@@ -35,6 +36,7 @@ export function installModule({ Hooks, game, JournalEntry, Actor, Item, document
   }
   const reconnect = () => { clearTimeout(timer); timer = setTimeout(connect, 250); };
   Hooks.once('init', () => {
+    const game = getGame();
     game.settings.register(MODULE_ID, 'enabled', { name: 'Activer la connexion à Conan', hint: 'Un seul onglet MJ doit être connecté par monde.', scope: 'world', config: true, type: Boolean, default: false, onChange: reconnect });
     game.settings.register(MODULE_ID, 'bridgeUrl', { name: 'URL du pont privé (WSS)', hint: 'Exemple : wss://votre-serveur.votre-tailnet.ts.net:8444/bridge', scope: 'client', config: true, type: String, default: '', onChange: reconnect });
     game.settings.register(MODULE_ID, 'secret', { name: 'Clé privée de connexion', hint: 'Clé hexadécimale de 64 caractères. Stockée dans ce navigateur uniquement : utilisez votre navigateur MJ de confiance.', scope: 'client', config: true, type: String, default: '', onChange: reconnect });
@@ -50,4 +52,6 @@ export function installModule({ Hooks, game, JournalEntry, Actor, Item, document
   window.addEventListener('beforeunload', () => { clearTimeout(timer); client?.stop(); });
 }
 
-if (typeof Hooks !== 'undefined' && typeof game !== 'undefined') installModule({ Hooks, game, JournalEntry, Actor, Item, document, window, ui });
+// Foundry replaces its provisional global game object before emitting init.
+// Resolve it inside lifecycle callbacks rather than capturing the provisional one.
+if (typeof Hooks !== 'undefined') installModule({ Hooks, getGame: () => globalThis.game, JournalEntry, Actor, Item, document, window, ui });

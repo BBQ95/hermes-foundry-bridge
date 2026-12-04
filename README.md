@@ -31,7 +31,9 @@ Les écritures utilisent un identifiant unique et un registre technique de monde
 
 Le registre contient uniquement des empreintes, états et identifiants techniques, sans noms ni textes de documents. La déduplication est bornée à 512 opérations et conserve les opérations terminées au moins 24 h. Les dates de modification servent de contrôle préalable ; elles ne rendent pas les modifications simultanées transactionnelles.
 
-## État de la version 0.1.0
+## Version 0.1.1
+
+Corrige le démarrage du module sous Foundry 14 : l'objet de jeu réel est résolu lors des événements `init` et `ready`, après remplacement de l'objet provisoire. Les paramètres du module peuvent ainsi être enregistrés et affichés dans **Paramètres du jeu → Configurer les paramètres**, en recherchant « Hermès ».
 
 Version initiale ciblant Foundry 14. Tests locaux du protocole et de l'exécuteur effectués avec des documents simulés. La validation dans un vrai monde Foundry et avec chaque système de jeu reste nécessaire avant usage en partie ; le manifeste n'annonce donc pas encore de version `verified`.
 
